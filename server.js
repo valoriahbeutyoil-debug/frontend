@@ -1,45 +1,103 @@
+const express = require('express');
+const mongoose = require('mongoose');
+const cors = require('cors');
+const bcrypt = require('bcrypt');
+require('dotenv').config();
 
-const http = require('http');
-const fs = require('fs');
-const path = require('path');
+const app = express();
+app.use(express.json());
+app.use(cors());
 
-const PORT = 5000;
+// Health check
+app.get('/', (req, res) => {
+  res.send('DocuShop backend is running');
+});
 
-const mimeTypes = {
-  '.html': 'text/html',
-  '.css': 'text/css',
-  '.js': 'application/javascript',
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.png': 'image/png',
-  '.gif': 'image/gif',
-  '.svg': 'image/svg+xml',
-  '.ico': 'image/x-icon'
-};
+const User = require('./models/User');
 
-const server = http.createServer((req, res) => {
-  let filePath = req.url === '/' ? '/index.html' : req.url;
-  filePath = path.join(__dirname, filePath);
-  
-  const extname = path.extname(filePath);
-  const contentType = mimeTypes[extname] || 'application/octet-stream';
-  
-  fs.readFile(filePath, (err, content) => {
-    if (err) {
-      if (err.code === 'ENOENT') {
-        res.writeHead(404, { 'Content-Type': 'text/html' });
-        res.end('<h1>404 - File Not Found</h1>');
-      } else {
-        res.writeHead(500);
-        res.end(`Server Error: ${err.code}`);
-      }
-    } else {
-      res.writeHead(200, { 'Content-Type': contentType });
-      res.end(content);
+// Update admin login details
+app.put('/users/admin', async (req, res) => {
+  try {
+    const { email, password } = req.body;
+    if (!email || !password) {
+      return res.status(400).json({ error: 'Email and password required' });
     }
-  });
+    // Find admin user
+    const admin = await User.findOne({ role: 'admin' });
+    if (!admin) {
+      return res.status(404).json({ error: 'Admin user not found' });
+    }
+    admin.email = email;
+    admin.password = password; // In production, hash the password!
+    await admin.save();
+    res.json({ message: 'Admin login details updated' });
+  } catch (err) {
+    res.status(500).json({ error: 'Server error' });
+  }
 });
 
-server.listen(PORT, '0.0.0.0', () => {
-  console.log(`Server running at http://0.0.0.0:${PORT}/`);
+// User registration
+app.post('/users/register', async (req, res) => {
+  try {
+    const { firstname, lastname, username, email, phone, password } = req.body;
+    if (!firstname || !lastname || !username || !email || !phone || !password) {
+      return res.status(400).json({ error: 'All fields are required' });
+    }
+    const existingUser = await User.findOne({ $or: [{ email }, { username }] });
+    if (existingUser) {
+      return res.status(400).json({ error: 'Email or username already exists' });
+    }
+    const hashedPassword = await bcrypt.hash(password, 10);
+    const user = new User({
+      firstname,
+      lastname,
+      username,
+      email,
+      phone,
+      password: hashedPassword,
+      role: 'user',
+      status: 'active'
+    });
+    await user.save();
+    res.json({ message: 'Registration successful', user: { id: user._id, email: user.email, username: user.username } });
+  } catch (err) {
+    res.status(500).json({ error: 'Server error' });
+  }
 });
+
+// User login
+app.post('/users/login', async (req, res) => {
+  try {
+    const { email, password } = req.body;
+    if (!email || !password) {
+      return res.status(400).json({ error: 'Email and password required' });
+    }
+    const user = await User.findOne({ email });
+    if (!user) {
+      return res.status(400).json({ error: 'User not found' });
+    }
+    const valid = await bcrypt.compare(password, user.password);
+    if (!valid) {
+      return res.status(400).json({ error: 'Incorrect password' });
+    }
+    if (user.status !== 'active') {
+      return res.status(403).json({ error: 'Account not active' });
+    }
+    res.json({ message: 'Login successful', user: { id: user._id, email: user.email, username: user.username, role: user.role } });
+  } catch (err) {
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// TODO: Add routes for products, cart, orders, shipping, billing, and authentication
+
+const PORT = process.env.PORT || 5000;
+const MONGO_URI = process.env.MONGO_URI || 'mongodb://localhost:27017/docushop';
+
+mongoose.connect(MONGO_URI, { useNewUrlParser: true, useUnifiedTopology: true })
+  .then(() => {
+    app.listen(PORT, () => {
+      console.log(`Server running on port ${PORT}`);
+    });
+  })
+  .catch(err => console.error('MongoDB connection error:', err));

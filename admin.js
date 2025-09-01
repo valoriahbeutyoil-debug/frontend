@@ -1,5 +1,3 @@
-// Set API base URL for easy switching between local and deployed environments
-const API_BASE_URL = 'http://localhost:4000'; // Change to your public backend URL after deployment
 // Admin Panel JavaScript
 class AdminPanel {
     constructor() {
@@ -29,17 +27,8 @@ class AdminPanel {
         });
 
         // Sidebar toggle
-        const sidebar = document.querySelector('.admin-sidebar');
-        const backdrop = document.querySelector('.sidebar-backdrop');
         document.getElementById('sidebar-toggle').addEventListener('click', () => {
-            sidebar.classList.toggle('open');
-            backdrop.classList.toggle('active');
-        });
-
-        // Backdrop click closes sidebar
-        backdrop.addEventListener('click', () => {
-            sidebar.classList.remove('open');
-            backdrop.classList.remove('active');
+            document.querySelector('.admin-sidebar').classList.toggle('open');
         });
 
         // Add product button
@@ -188,25 +177,38 @@ class AdminPanel {
         return icons[type] || 'info-circle';
     }
 
-    async loadProducts() {
-        try {
-            const res = await fetch(`${API_BASE_URL}/products`);
-            if (!res.ok) throw new Error('Failed to fetch products');
-            this.products = await res.json();
-            this.renderProducts();
-        } catch (err) {
-            this.showNotification('Error loading products: ' + err.message, 'error');
-        }
+    loadProducts() {
+        // Sample products - in real app, this would come from database
+        this.products = [
+            {
+                id: 1,
+                name: 'Grade A Passports',
+                category: 'documents',
+                price: 1250,
+                image: 'sideimage.jpg'
+            },
+            {
+                id: 2,
+                name: 'Premium Clone Card',
+                category: 'clone-cards',
+                price: 1500,
+                image: 'logo.png'
+            },
+            {
+                id: 3,
+                name: 'US Dollar Bills',
+                category: 'counterfeit-notes',
+                price: 200,
+                image: 'sideimage.jpg'
+            }
+        ];
+
+        this.renderProducts();
     }
 
     renderProducts() {
         const container = document.getElementById('products-grid');
-        const filter = document.getElementById('product-category-filter');
-        let filtered = this.products;
-        if (filter && filter.value) {
-            filtered = this.products.filter(p => p.category === filter.value);
-        }
-        container.innerHTML = filtered.map(product => `
+        container.innerHTML = this.products.map(product => `
             <div class="product-card">
                 <div class="product-image">
                     <img src="${product.image}" alt="${product.name}" style="width: 100%; height: 100%; object-fit: cover;">
@@ -228,68 +230,72 @@ class AdminPanel {
         `).join('');
     }
 
-    async addProduct() {
+    addProduct() {
         const form = document.getElementById('add-product-form');
         const formData = new FormData(form);
+        
         const product = {
+            id: Date.now(),
             name: formData.get('name'),
             category: formData.get('category'),
             price: parseFloat(formData.get('price')),
             description: formData.get('description'),
             image: 'sideimage.jpg' // In real app, handle file upload
         };
-        try {
-            const res = await fetch(`${API_BASE_URL}/products`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(product)
-            });
-            if (!res.ok) throw new Error('Failed to add product');
-            this.showNotification('Product added successfully!', 'success');
-            this.loadProducts();
-            this.updateStats();
-            this.hideAllModals();
-            form.reset();
-        } catch (err) {
-            this.showNotification('Error adding product: ' + err.message, 'error');
-        }
+
+        this.products.push(product);
+        this.renderProducts();
+        this.updateStats();
+        this.hideAllModals();
+        form.reset();
+        
+        this.showNotification('Product added successfully!', 'success');
     }
 
-    async editProduct(id) {
+    editProduct(id) {
         const product = this.products.find(p => p.id === id);
         if (product) {
-            // Example: open edit modal and update product
-            // For now, just show notification
+            // Populate edit form (you can create an edit modal)
             this.showNotification('Edit functionality coming soon!', 'info');
-            // You can implement edit modal and call backend PUT /products/:id
         }
     }
 
-    async deleteProduct(id) {
+    deleteProduct(id) {
         if (confirm('Are you sure you want to delete this product?')) {
-            try {
-                const res = await fetch(`http://localhost:4000/products/${id}`, {
-                    method: 'DELETE'
-                });
-                if (!res.ok) throw new Error('Failed to delete product');
-                this.showNotification('Product deleted successfully!', 'success');
-                this.loadProducts();
-                this.updateStats();
-            } catch (err) {
-                this.showNotification('Error deleting product: ' + err.message, 'error');
-            }
+            this.products = this.products.filter(p => p.id !== id);
+            this.renderProducts();
+            this.updateStats();
+            this.showNotification('Product deleted successfully!', 'success');
         }
     }
 
-    async loadUsers() {
-        try {
-            const res = await fetch(`${API_BASE_URL}/users`);
-            if (!res.ok) throw new Error('Failed to fetch users');
-            this.users = await res.json();
-            this.renderUsers();
-        } catch (err) {
-            this.showNotification('Error loading users: ' + err.message, 'error');
-        }
+    loadUsers() {
+        // Sample users - in real app, this would come from database
+        this.users = [
+            {
+                id: 1,
+                username: 'admin',
+                email: 'admin@docushop.com',
+                role: 'admin',
+                status: 'active'
+            },
+            {
+                id: 2,
+                username: 'john_doe',
+                email: 'john@example.com',
+                role: 'user',
+                status: 'active'
+            },
+            {
+                id: 3,
+                username: 'jane_smith',
+                email: 'jane@example.com',
+                role: 'user',
+                status: 'inactive'
+            }
+        ];
+
+        this.renderUsers();
     }
 
     renderUsers() {
@@ -313,31 +319,25 @@ class AdminPanel {
         `).join('');
     }
 
-    async addUser() {
+    addUser() {
         const form = document.getElementById('add-user-form');
         const formData = new FormData(form);
+        
         const user = {
+            id: Date.now(),
             username: formData.get('username'),
             email: formData.get('email'),
-            password: formData.get('password'),
             role: formData.get('role'),
             status: 'active'
         };
-        try {
-            const res = await fetch(`${API_BASE_URL}/users`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(user)
-            });
-            if (!res.ok) throw new Error('Failed to add user');
-            this.showNotification('User added successfully!', 'success');
-            await this.loadUsers();
-            this.updateStats();
-            this.hideAllModals();
-            form.reset();
-        } catch (err) {
-            this.showNotification('Error adding user: ' + err.message, 'error');
-        }
+
+        this.users.push(user);
+        this.renderUsers();
+        this.updateStats();
+        this.hideAllModals();
+        form.reset();
+        
+        this.showNotification('User added successfully!', 'success');
     }
 
     editUser(id) {
@@ -356,55 +356,53 @@ class AdminPanel {
         }
     }
 
-    async loadOrders() {
-        try {
-            const res = await fetch(`${API_BASE_URL}/orders`);
-            if (!res.ok) throw new Error('Failed to fetch orders');
-            this.orders = await res.json();
-            this.renderOrders();
-        } catch (err) {
-            this.showNotification('Error loading orders: ' + err.message, 'error');
-        }
+    loadOrders() {
+        // Sample orders - in real app, this would come from database
+        this.orders = [
+            {
+                id: 'ORD-001',
+                customer: 'john_doe',
+                products: ['Grade A Passports', 'Premium Clone Card'],
+                total: 2750,
+                status: 'completed',
+                date: '2024-01-15'
+            },
+            {
+                id: 'ORD-002',
+                customer: 'jane_smith',
+                products: ['US Dollar Bills'],
+                total: 200,
+                status: 'pending',
+                date: '2024-01-14'
+            }
+        ];
+
+        this.renderOrders();
     }
 
     renderOrders() {
         const tbody = document.getElementById('orders-tbody');
-        tbody.innerHTML = this.orders.map(order => {
-            let billing = {};
-            let cart = [];
-            try {
-                billing = JSON.parse(order.billing);
-                cart = JSON.parse(order.cart);
-            } catch {}
-            return `
-                <tr>
-                    <td>${order.id}</td>
-                    <td>${billing.firstName || ''} ${billing.lastName || ''}</td>
-                    <td>${cart.map(p => p.name).join(', ')}</td>
-                    <td>$${cart.reduce((sum, p) => sum + (p.price * p.qty), 0).toFixed(2)}</td>
-                    <td><span class="status-badge ${order.status}">${order.status}</span></td>
-                    <td>${order.created_at || ''}</td>
-                    <td>
-                        <button class="btn btn-secondary" onclick="adminPanel.viewOrder('${order.id}')">
-                            <i class="fas fa-eye"></i>
-                        </button>
-                    </td>
-                </tr>
-            `;
-        }).join('');
+        tbody.innerHTML = this.orders.map(order => `
+            <tr>
+                <td>${order.id}</td>
+                <td>${order.customer}</td>
+                <td>${order.products.join(', ')}</td>
+                <td>$${order.total.toFixed(2)}</td>
+                <td><span class="status-badge ${order.status}">${order.status}</span></td>
+                <td>${order.date}</td>
+                <td>
+                    <button class="btn btn-secondary" onclick="adminPanel.viewOrder('${order.id}')">
+                        <i class="fas fa-eye"></i>
+                    </button>
+                </td>
+            </tr>
+        `).join('');
     }
 
     viewOrder(id) {
-        const order = this.orders.find(o => o.id == id);
+        const order = this.orders.find(o => o.id === id);
         if (order) {
-            let billing = {};
-            let cart = [];
-            try {
-                billing = JSON.parse(order.billing);
-                cart = JSON.parse(order.cart);
-            } catch {}
-            // Display billing and cart info in a modal or alert
-            alert(`Order #${order.id}\n\nBilling Info:\nName: ${billing.firstName || ''} ${billing.lastName || ''}\nEmail: ${billing.email || ''}\nPhone: ${billing.phone || ''}\nAddress: ${billing.address || ''}\n\nProducts:\n${cart.map(p => `${p.name} x${p.qty} ($${p.price})`).join('\n')}`);
+            this.showNotification(`Viewing order ${id}`, 'info');
         }
     }
 
@@ -492,25 +490,7 @@ class AdminPanel {
 
 // Initialize admin panel when DOM loads
 document.addEventListener('DOMContentLoaded', () => {
-    // Check if user is admin
-    let session = sessionStorage.getItem('docushop_session');
-    if (!session) session = localStorage.getItem('docushop_session');
-    let isAdmin = false;
-    if (session) {
-        try {
-            const sessionData = JSON.parse(session);
-            isAdmin = sessionData.user && sessionData.user.role === 'admin' && sessionData.isActive;
-        } catch {}
-    }
-    if (!isAdmin) {
-        window.location.href = 'admin-login.html';
-        return;
-    }
     window.adminPanel = new AdminPanel();
-    const filter = document.getElementById('product-category-filter');
-    if (filter) {
-        filter.addEventListener('change', () => window.adminPanel.renderProducts());
-    }
 });
 
 // Add notification styles
